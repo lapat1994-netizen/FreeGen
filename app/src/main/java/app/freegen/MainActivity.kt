@@ -27,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -151,68 +153,198 @@ private fun MenuItem(title: String, icon: androidx.compose.ui.graphics.vector.Im
 @Composable
 private fun GeneratorScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var chooserCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        chooserCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data))
-        chooserCallback = null
-    }
-    Column(Modifier.fillMaxSize().background(Bg)) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Назад", tint = Color.White) }
+    val scope = rememberCoroutineScope()
+    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Бесплатный Wan-Animate-2 • клип 1–5 секунд") }
+    var resultUrl by remember { mutableStateOf<String?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { imageUri = it }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { videoUri = it }
+
+    Column(Modifier.fillMaxSize().background(Bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, enabled = !busy) { Icon(Icons.Default.ArrowBack, "Назад", tint = Color.White) }
             Column(Modifier.weight(1f)) {
-                Text("Захват движения", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Перенос движений на персонажа • Wan-Animate-2", color = Muted, fontSize = 11.sp)
+                Text("Новая генерация", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text("Фото персонажа + видео движения", color = Muted, fontSize = 12.sp)
             }
-            IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, "Обновить", tint = Color.White) }
         }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Text("Бесплатный публичный запуск. В форме движка выбери видео с движением и фото персонажа. Очередь и доступность контролирует Hugging Face; FreeGen не списывает оплату.", color = Muted, modifier = Modifier.padding(12.dp), fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("БЕСПЛАТНЫЙ ДВИЖОК", color = Color(0xFF65E69A), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Wan-Animate-2", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Используется публичная GPU-квота Hugging Face. Бесплатно, но очередь и дневной лимит контролирует провайдер.", color = Muted, fontSize = 12.sp)
+            }
         }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        AndroidView(factory = { _ ->
-            WebView(context).apply {
-                webView = this
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.allowFileAccess = false
-                settings.allowContentAccess = true
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                webViewClient = object : WebViewClient() {
-                    override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) { loading = true }
-                    override fun onPageFinished(view: WebView?, url: String?) { loading = false }
+        Card(Modifier.fillMaxWidth().clickable(enabled = !busy) { imagePicker.launch("image/*") }, colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Image, null, tint = Color(0xFFC17BFF), modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("1. Фото персонажа", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (imageUri == null) "Нажми, чтобы выбрать изображение" else "Фото выбрано", color = Muted, fontSize = 12.sp)
                 }
-                webChromeClient = object : WebChromeClient() {
-                    override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
-                        chooserCallback?.onReceiveValue(null)
-                        chooserCallback = callback
-                        return try {
-                            picker.launch(params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE) })
-                            true
-                        } catch (_: Exception) {
-                            chooserCallback?.onReceiveValue(null)
-                            chooserCallback = null
-                            false
+                Icon(if (imageUri == null) Icons.Default.Add else Icons.Default.CheckCircle, null, tint = if (imageUri == null) Muted else Color(0xFF65E69A))
+            }
+        }
+        Card(Modifier.fillMaxWidth().clickable(enabled = !busy) { videoPicker.launch("video/*") }, colors = CardDefaults.cardColors(containerColor = Panel)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.VideoLibrary, null, tint = Color(0xFFC17BFF), modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("2. Видео с движением", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(if (videoUri == null) "Выбери короткий ролик (1–5 секунд)" else "Видео выбрано", color = Muted, fontSize = 12.sp)
+                }
+                Icon(if (videoUri == null) Icons.Default.Add else Icons.Default.CheckCircle, null, tint = if (videoUri == null) Muted else Color(0xFF65E69A))
+            }
+        }
+        Button(
+            onClick = {
+                val image = imageUri
+                val video = videoUri
+                if (image == null || video == null) {
+                    status = "Сначала выбери фото и видео."
+                } else {
+                    busy = true
+                    resultUrl = null
+                    status = "Загружаю файлы в бесплатный движок…"
+                    scope.launch {
+                        try {
+                            val url = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runWanAnimate(context, image, video)
+                            }
+                            resultUrl = url
+                            status = "Генерация завершена. Видео готово."
+                        } catch (e: Exception) {
+                            status = "Не удалось выполнить генерацию: ${e.message ?: "ошибка сервиса"}"
+                        } finally {
+                            busy = false
                         }
                     }
                 }
-                setDownloadListener { url, agent, disposition, mime, _ ->
-                    try {
-                        val request = DownloadManager.Request(Uri.parse(url)).setMimeType(mime)
-                            .addRequestHeader("User-Agent", agent)
-                            .setTitle(URLUtil.guessFileName(url, disposition, mime))
-                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                            .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, URLUtil.guessFileName(url, disposition, mime))
-                        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                        Toast.makeText(context, "Скачивание началось", Toast.LENGTH_SHORT).show()
-                    } catch (_: Exception) { Toast.makeText(context, "Не удалось скачать файл", Toast.LENGTH_SHORT).show() }
-                }
-                loadUrl(SPACE_URL)
+            },
+            enabled = !busy && imageUri != null && videoUri != null,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B35FF))
+        ) {
+            Icon(Icons.Default.PlayArrow, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (busy) "Генерация выполняется…" else "Генерировать бесплатно")
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(status, color = Muted, fontSize = 12.sp)
+        if (resultUrl != null) {
+            Button(onClick = {
+                val url = resultUrl ?: return@Button
+                val request = DownloadManager.Request(Uri.parse(url))
+                    .setTitle("FreeGen-result.mp4")
+                    .setMimeType("video/mp4")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "FreeGen-result.mp4")
+                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                Toast.makeText(context, "Скачивание началось", Toast.LENGTH_SHORT).show()
+            }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Download, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Скачать MP4")
             }
-        }, modifier = Modifier.fillMaxSize(), update = { view -> webView = view })
+        }
+        Text("Не загружай чужие личные фото или видео без разрешения. Публичный сервис получает выбранные файлы напрямую.", color = Muted, fontSize = 11.sp)
     }
+}
+
+private const val WAN_SPACE = "https://hugging-apps-wan2-2-animate-2-14b.hf.space"
+
+private suspend fun runWanAnimate(context: Context, imageUri: Uri, videoUri: Uri): String {
+    val imageFile = copyUriToCache(context, imageUri, "freegen-character", ".jpg")
+    val videoFile = copyUriToCache(context, videoUri, "freegen-motion", ".mp4")
+    try {
+        val imagePath = uploadGradioFile(imageFile)
+        val videoPath = uploadGradioFile(videoFile)
+        val imageData = org.json.JSONObject().put("path", imagePath).put("meta", org.json.JSONObject().put("_type", "gradio.FileData"))
+        val videoData = org.json.JSONObject().put("path", videoPath).put("meta", org.json.JSONObject().put("_type", "gradio.FileData"))
+        val payload = org.json.JSONObject().put("data", org.json.JSONArray().apply {
+            put(imageData)
+            put(videoData)
+            put("Preserve the reference character's identity, facial features, hairstyle, clothing and proportions. Transfer the body movement, gestures, head motion and timing from the driving video. Keep the character consistent across frames.")
+            put(2.0)
+            put(480)
+            put(384)
+            put(6)
+            put(1.0)
+            put(5.0)
+            put("")
+            put(0)
+        })
+        val call = java.net.URL("$WAN_SPACE/gradio_api/call/animate").openConnection() as java.net.HttpURLConnection
+        call.requestMethod = "POST"
+        call.connectTimeout = 30000
+        call.readTimeout = 30000
+        call.doOutput = true
+        call.setRequestProperty("Content-Type", "application/json")
+        call.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val callBody = (if (call.responseCode in 200..299) call.inputStream else call.errorStream).bufferedReader().use { it.readText() }
+        if (call.responseCode !in 200..299) throw IllegalStateException("API отклонил запрос (${call.responseCode}): ${callBody.take(300)}")
+        val eventId = org.json.JSONObject(callBody).optString("event_id")
+        if (eventId.isBlank()) throw IllegalStateException("Сервис не вернул ID задачи")
+        val event = java.net.URL("$WAN_SPACE/gradio_api/call/animate/$eventId").openConnection() as java.net.HttpURLConnection
+        event.connectTimeout = 30000
+        event.readTimeout = 1800000
+        val stream = event.inputStream.bufferedReader()
+        var outputPath: String? = null
+        while (true) {
+            val line = stream.readLine() ?: break
+            if (line.startsWith("data:")) {
+                val json = line.removePrefix("data:").trim()
+                if (json == "null" || json.isBlank()) continue
+                val arr = org.json.JSONArray(json)
+                val first = arr.optJSONObject(0)
+                val path = first?.optString("path")
+                if (!path.isNullOrBlank() && path != "null") {
+                    outputPath = path
+                    break
+                }
+                val error = arr.optString(0)
+                if (error.isNotBlank() && error != "null") throw IllegalStateException(error.take(400))
+            }
+        }
+        stream.close()
+        if (outputPath.isNullOrBlank()) throw IllegalStateException("Сервис завершил задачу без MP4")
+        return if (outputPath.startsWith("http")) outputPath else "$WAN_SPACE/gradio_api/file=${java.net.URLEncoder.encode(outputPath, "UTF-8")}"
+    } finally {
+        imageFile.delete()
+        videoFile.delete()
+    }
+}
+
+private fun uploadGradioFile(file: java.io.File): String {
+    val boundary = "FreeGenBoundary${System.currentTimeMillis()}"
+    val connection = java.net.URL("$WAN_SPACE/gradio_api/upload").openConnection() as java.net.HttpURLConnection
+    connection.requestMethod = "POST"
+    connection.connectTimeout = 30000
+    connection.readTimeout = 120000
+    connection.doOutput = true
+    connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+    connection.outputStream.use { out ->
+        out.write("--$boundary\r\n".toByteArray())
+        out.write("Content-Disposition: form-data; name=\"files\"; filename=\"${file.name}\"\r\n".toByteArray())
+        out.write("Content-Type: ${if (file.extension == "mp4") "video/mp4" else "image/jpeg"}\r\n\r\n".toByteArray())
+        file.inputStream().use { it.copyTo(out) }
+        out.write("\r\n--$boundary--\r\n".toByteArray())
+    }
+    val body = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream).bufferedReader().use { it.readText() }
+    if (connection.responseCode !in 200..299) throw IllegalStateException("Загрузка файла не удалась (${connection.responseCode})")
+    return org.json.JSONArray(body).optString(0).takeIf { it.isNotBlank() }
+        ?: throw IllegalStateException("Сервис не принял файл")
+}
+
+private fun copyUriToCache(context: Context, uri: Uri, prefix: String, suffix: String): java.io.File {
+    val file = java.io.File.createTempFile(prefix, suffix, context.cacheDir)
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        file.outputStream().use { output -> input.copyTo(output) }
+    } ?: throw IllegalStateException("Не удалось прочитать выбранный файл")
+    return file
 }
 
 @Composable
