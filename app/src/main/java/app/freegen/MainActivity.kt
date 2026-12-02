@@ -84,12 +84,36 @@ private fun HomeScreen(generate: () -> Unit, navigate: (String) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text("FREE", color = Color(0xFF65E69A), fontWeight = FontWeight.Bold)
             }
-            Text("AI-генерация видео", color = Muted, modifier = Modifier.padding(top = 4.dp))
+            Text("Захват движения и перенос на персонажа", color = Muted, modifier = Modifier.padding(top = 4.dp))
         }
-        item { Feature("Фото → Видео", "Перенос движений • Wan-Animate-2", Icons.Default.Movie, generate) }
-        item { Feature("Фото → Анимация", "Открыть публичную демоверсию", Icons.Default.Animation, generate) }
-        item { Feature("Текст → Видео", "Пока нет подключённого движка", Icons.Default.AutoAwesome) { navigate("engines") } }
-        item { Feature("Улучшить видео", "Пока недоступно", Icons.Default.HighQuality) { navigate("engines") } }
+        item {
+            Card(Modifier.fillMaxWidth().clickable { generate() }, shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF211536))) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AccessibilityNew, null, tint = Color(0xFFD52BFF), modifier = Modifier.size(34.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("MOTION CONTROL", color = Color(0xFFD9B5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Перенести движение", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("Загрузи видео с движением и фотографию персонажа. Персонаж должен повторить движения из видео.",
+                        color = Color(0xFFE0D9EA), fontSize = 13.sp, lineHeight = 19.sp)
+                    Button(onClick = generate, modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B35FF))) {
+                        Icon(Icons.Default.PlayArrow, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Открыть Motion Control")
+                    }
+                    Text("Сейчас используется один внешний движок Wan-Animate-2. Другие движки ещё не подключены.",
+                        color = Muted, fontSize = 11.sp)
+                }
+            }
+        }
+        
+        
+        
         item { MenuItem("Мои генерации", Icons.Default.VideoLibrary) { navigate("history") } }
         item { MenuItem("Движки и GPU", Icons.Default.Memory) { navigate("engines") } }
         item { MenuItem("Настройки", Icons.Default.Settings) { navigate("settings") } }
@@ -138,13 +162,13 @@ private fun GeneratorScreen(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Назад", tint = Color.White) }
             Column(Modifier.weight(1f)) {
-                Text("Фото → Видео", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("Wan-Animate-2 • публичная демоверсия", color = Muted, fontSize = 11.sp)
+                Text("Захват движения", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Перенос движений на персонажа • Wan-Animate-2", color = Muted, fontSize = 11.sp)
             }
             IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, "Обновить", tint = Color.White) }
         }
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Text("Выбери фото персонажа и видео с движением в форме сервиса. Очередь и бесплатная квота зависят от Hugging Face.", color = Muted, modifier = Modifier.padding(12.dp), fontSize = 12.sp)
+            Text("В форме движка укажи видео, из которого нужно взять движения, и фото персонажа, на которого нужно перенести движение. Очередь и бесплатная квота зависят от Hugging Face.", color = Muted, modifier = Modifier.padding(12.dp), fontSize = 12.sp)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         AndroidView(factory = { _ ->
