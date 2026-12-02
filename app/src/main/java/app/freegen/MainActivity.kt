@@ -257,6 +257,105 @@ private fun GeneratorScreen(onBack: () -> Unit) {
 private const val WAN_SPACE = "https://hugging-apps-wan2-2-animate-2-14b.hf.space"
 
 private suspend fun runWanAnimate(context: Context, imageUri: Uri, videoUri: Uri): String {
+    val errors = mutableListOf<String>()
+    try {
+        return runWanAnimatePrimary(context, imageUri, videoUri)
+    } catch (e: Exception) {
+        errors += "Wan-Animate-2: ${e.message ?: "ошибка"}"
+    }
+    val mirrors = listOf(
+        "https://ia7cast-wan2-2-animate.hf.space",
+        "https://tddandroid-wan2-2-animate.hf.space"
+    )
+    for (space in mirrors) {
+        try {
+            return runWan22Mirror(context, imageUri, videoUri, space)
+        } catch (e: Exception) {
+            errors += "${space.substringAfter("https://").substringBefore(".")}: ${e.message ?: "ошибка"}"
+        }
+    }
+    throw IllegalStateException("Все бесплатные точки запуска сейчас недоступны. " + errors.joinToString(" | ").take(900))
+}
+
+private suspend fun runWan22Mirror(context: Context, imageUri: Uri, videoUri: Uri, space: String): String {
+    val imageFile = copyUriToCache(context, imageUri, "freegen-mirror-image", ".jpg")
+    val videoFile = copyUriToCache(context, videoUri, "freegen-mirror-video", ".mp4")
+    try {
+        val imagePath = uploadGradioFile(imageFile, space)
+        val videoPath = uploadGradioFile(videoFile, space)
+        val imageData = org.json.JSONObject()
+            .put("path", imagePath)
+            .put("meta", org.json.JSONObject().put("_type", "gradio.FileData"))
+        val videoData = org.json.JSONObject()
+            .put("path", videoPath)
+            .put("meta", org.json.JSONObject().put("_type", "gradio.FileData"))
+        val payload = org.json.JSONObject().put("data", org.json.JSONArray().apply {
+            put(imageData)
+            put(videoData)
+            put("wan2.2-animate-move")
+            put("wan-std")
+        })
+        val call = (java.net.URL("$space/gradio_api/call/predict").openConnection() as java.net.HttpURLConnection)
+        call.requestMethod = "POST"
+        call.connectTimeout = 30000
+        call.readTimeout = 30000
+        call.doOutput = true
+        call.setRequestProperty("Content-Type", "application/json")
+        call.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val callBody = (if (call.responseCode in 200..299) call.inputStream else call.errorStream)
+            .bufferedReader().use { it.readText() }
+        if (call.responseCode !in 200..299) {
+            throw IllegalStateException("Space вернул HTTP ${call.responseCode}: ${callBody.take(220)}")
+        }
+        val eventId = org.json.JSONObject(callBody).optString("event_id")
+        if (eventId.isBlank()) throw IllegalStateException("Space не вернул ID задачи")
+        val event = (java.net.URL("$space/gradio_api/call/predict/$eventId").openConnection() as java.net.HttpURLConnection)
+        event.connectTimeout = 30000
+        event.readTimeout = 1800000
+        val stream = event.inputStream.bufferedReader()
+        var outputUrl: String? = null
+        var eventError: String? = null
+        while (true) {
+            val line = stream.readLine() ?: break
+            if (line.startsWith("event:") && line.substringAfter(":").trim() == "error") {
+                eventError = "Space сообщил об ошибке генерации"
+            }
+            if (line.startsWith("data:")) {
+                val json = line.removePrefix("data:").trim()
+                if (json.isBlank() || json == "null") continue
+                val arr = try { org.json.JSONArray(json) } catch (_: Exception) {
+                    eventError = json.take(300)
+                    continue
+                }
+                val first = arr.opt(0)
+                if (first is String && first.startsWith("http")) {
+                    outputUrl = first
+                    break
+                }
+                if (first is org.json.JSONObject) {
+                    outputUrl = first.optString("url").takeIf { it.startsWith("http") }
+                    if (outputUrl == null) {
+                        val path = first.optString("path")
+                        if (path.isNotBlank() && path != "null") {
+                            outputUrl = if (path.startsWith("http")) path else "$space/gradio_api/file=${java.net.URLEncoder.encode(path, "UTF-8")}"
+                        }
+                    }
+                    if (outputUrl != null) break
+                }
+                val status = arr.optString(1)
+                if (status.isNotBlank() && status != "SUCCEEDED" && status != "null") eventError = status
+            }
+        }
+        stream.close()
+        if (outputUrl.isNullOrBlank()) throw IllegalStateException(eventError ?: "Space не вернул ссылку на MP4")
+        return outputUrl
+    } finally {
+        imageFile.delete()
+        videoFile.delete()
+    }
+}
+
+private suspend fun runWanAnimatePrimary(context: Context, imageUri: Uri, videoUri: Uri): String {
     val imageFile = copyUriToCache(context, imageUri, "freegen-character", ".jpg")
     val videoFile = copyUriToCache(context, videoUri, "freegen-motion", ".mp4")
     try {
@@ -318,9 +417,9 @@ private suspend fun runWanAnimate(context: Context, imageUri: Uri, videoUri: Uri
     }
 }
 
-private fun uploadGradioFile(file: java.io.File): String {
+private fun uploadGradioFile(file: java.io.File, baseUrl: String = WAN_SPACE): String {
     val boundary = "FreeGenBoundary${System.currentTimeMillis()}"
-    val connection = java.net.URL("$WAN_SPACE/gradio_api/upload").openConnection() as java.net.HttpURLConnection
+    val connection = java.net.URL("$baseUrl/gradio_api/upload").openConnection() as java.net.HttpURLConnection
     connection.requestMethod = "POST"
     connection.connectTimeout = 30000
     connection.readTimeout = 120000
