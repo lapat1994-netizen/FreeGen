@@ -147,7 +147,7 @@ private fun GeneratorScreen(onBack: () -> Unit) {
             Text("Выбери фото персонажа и видео с движением в форме сервиса. Очередь и бесплатная квота зависят от Hugging Face.", color = Muted, modifier = Modifier.padding(12.dp), fontSize = 12.sp)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        AndroidView(Modifier.fillMaxSize(), factory = {
+        AndroidView(factory = { _ ->
             WebView(context).apply {
                 webView = this
                 settings.javaScriptEnabled = true
@@ -165,7 +165,7 @@ private fun GeneratorScreen(onBack: () -> Unit) {
                         chooserCallback?.onReceiveValue(null)
                         chooserCallback = callback
                         return try {
-                            picker.launch(params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE })
+                            picker.launch(params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*"; addCategory(Intent.CATEGORY_OPENABLE) })
                             true
                         } catch (_: Exception) {
                             chooserCallback?.onReceiveValue(null)
@@ -187,7 +187,7 @@ private fun GeneratorScreen(onBack: () -> Unit) {
                 }
                 loadUrl(SPACE_URL)
             }
-        }, update = { webView = it })
+        }, modifier = Modifier.fillMaxSize(), update = { view -> webView = view })
     }
 }
 
