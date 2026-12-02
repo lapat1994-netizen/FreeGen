@@ -56,9 +56,9 @@ private fun FreeGenApp() {
         Surface(Modifier.fillMaxSize(), color = Bg) {
             when (page) {
                 "generator" -> GeneratorScreen { page = "home" }
-                "engines" -> InfoScreen("Движки и GPU", "Wan-Animate-2 — единственный подключённый публичный движок. Очередь и бесплатная квота контролируются Hugging Face. Параллельная генерация и другие движки пока не реализованы.") { page = "home" }
+                "engines" -> InfoScreen("Движки и GPU", "FreeGen развивается по принципу free-first: базовые возможности должны оставаться бесплатными для всех. Сейчас подключён один публичный движок Wan-Animate-2. Его очередь и доступность бесплатного запуска контролирует Hugging Face. Другие бесплатные движки и параллельный запуск ещё не подключены. Платные дополнительные возможности могут появиться только как добровольный выбор.") { page = "home" }
                 "history" -> InfoScreen("Мои генерации", "Скачанные видео сохраняются в папку Movies на устройстве. Встроенная история приложения пока не реализована.") { page = "home" }
-                "settings" -> InfoScreen("Настройки", "FreeGen 0.2.0 • бесплатная публичная демоверсия. Платные API и покупки не используются.") { page = "home" }
+                "settings" -> InfoScreen("Настройки", "FreeGen 0.3.0 • бесплатный режим — основа приложения. Сейчас приложение не принимает оплату и не запускает платные API. Любые будущие платные функции будут отдельными и добровольными.") { page = "home" }
                 "help" -> InfoScreen("Помощь", "Откройте Фото → Видео, выберите фото персонажа и видео с движением в форме сервиса, запустите генерацию и скачайте MP4. Доступность зависит от очереди и квоты сервиса. Не загружайте личные или конфиденциальные материалы.") { page = "home" }
                 else -> HomeScreen(
                     generate = { page = "generator" },
@@ -84,7 +84,7 @@ private fun HomeScreen(generate: () -> Unit, navigate: (String) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text("FREE", color = Color(0xFF65E69A), fontWeight = FontWeight.Bold)
             }
-            Text("Захват движения и перенос на персонажа", color = Muted, modifier = Modifier.padding(top = 4.dp))
+            Text("Бесплатный перенос движения на персонажа", color = Muted, modifier = Modifier.padding(top = 4.dp))
         }
         item {
             Card(Modifier.fillMaxWidth().clickable { generate() }, shape = RoundedCornerShape(22.dp),
@@ -104,9 +104,9 @@ private fun HomeScreen(generate: () -> Unit, navigate: (String) -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B35FF))) {
                         Icon(Icons.Default.PlayArrow, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Открыть Motion Control")
+                        Text("Запустить бесплатную генерацию")
                     }
-                    Text("Сейчас используется один внешний движок Wan-Animate-2. Другие движки ещё не подключены.",
+                    Text("Бесплатный публичный движок Wan-Animate-2. Другие бесплатные варианты добавим после проверки их реальной доступности.",
                         color = Muted, fontSize = 11.sp)
                 }
             }
@@ -118,7 +118,7 @@ private fun HomeScreen(generate: () -> Unit, navigate: (String) -> Unit) {
         item { MenuItem("Движки и GPU", Icons.Default.Memory) { navigate("engines") } }
         item { MenuItem("Настройки", Icons.Default.Settings) { navigate("settings") } }
         item { MenuItem("Помощь", Icons.Default.HelpOutline) { navigate("help") } }
-        item { Text("FreeGen 0.2.0 • Бесплатная публичная демоверсия", color = Muted, fontSize = 11.sp) }
+        item { Text("FreeGen 0.3.0 • Бесплатная основа для всех", color = Muted, fontSize = 11.sp) }
     }
 }
 
@@ -168,7 +168,7 @@ private fun GeneratorScreen(onBack: () -> Unit) {
             IconButton(onClick = { webView?.reload() }) { Icon(Icons.Default.Refresh, "Обновить", tint = Color.White) }
         }
         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
-            Text("В форме движка укажи видео, из которого нужно взять движения, и фото персонажа, на которого нужно перенести движение. Очередь и бесплатная квота зависят от Hugging Face.", color = Muted, modifier = Modifier.padding(12.dp), fontSize = 12.sp)
+            Text("Бесплатный публичный запуск. В форме движка выбери видео с движением и фото персонажа. Очередь и доступность контролирует Hugging Face; FreeGen не списывает оплату.", color = Muted, modifier = Modifier.padding(12.dp), fontSize = 12.sp)
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         AndroidView(factory = { _ ->
